@@ -852,6 +852,26 @@ Proof
   HO_MATCH_MP_TAC RTC_INDUCT THEN ASM_MESON_TAC [RTC_RULES]
 QED
 
+Theorem TC_INDUCT_RSUBSET_LEFT:
+  ∀R P. R ⊆ᵣ P ∧ P ∘ᵣ R ⊆ᵣ P ==> R⁺ ⊆ᵣ P
+Proof
+  SRW_TAC[][RSUBSET, O_DEF]
+  >> FIRST_X_ASSUM MP_TAC
+  >> Q.SPEC_TAC (`y`, `y`) >> Q.SPEC_TAC (`x`, `x`)
+  >> HO_MATCH_MP_TAC TC_INDUCT_LEFT1 >> SRW_TAC[][]
+  >> METIS_TAC[]
+QED
+
+Theorem TC_INDUCT_RSUBSET_RIGHT:
+  ∀R P. R ⊆ᵣ P ∧ R ∘ᵣ P ⊆ᵣ P ==> R⁺ ⊆ᵣ P
+Proof
+  SRW_TAC[][RSUBSET, O_DEF]
+  >> FIRST_X_ASSUM MP_TAC
+  >> Q.SPEC_TAC (`y`, `y`) >> Q.SPEC_TAC (`x`, `x`)
+  >> HO_MATCH_MP_TAC TC_INDUCT_RIGHT1 >> SRW_TAC[][]
+  >> METIS_TAC[]
+QED
+
 Theorem EQC_INDUCTION:
     !R P. (!x y. R x y ==> P x y) /\
           (!x. P x x) /\
@@ -865,6 +885,57 @@ Proof
   MAP_EVERY Q.ID_SPEC_TAC [`y`, `x`] THEN
   HO_MATCH_MP_TAC TC_INDUCT THEN REWRITE_TAC [SC_DEF] THEN
   ASM_MESON_TAC []
+QED
+
+Theorem EQC_INDUCT_LEFT:
+  ∀R P.
+    (∀x. P x x) ∧
+    (∀x y z. R x y ∧ P y z ==> P x z) ∧
+    (∀x y z. R y x ∧ P y z ==> P x z)
+  ==> ∀x y. EQC R x y ==> P x y
+Proof
+  SRW_TAC[][EQC_THM, RC_DEF] >- SRW_TAC[][]
+  >> FIRST_X_ASSUM MP_TAC
+  >> Q.SPEC_TAC (`y`, `y`)
+  >> Q.SPEC_TAC (`x`, `x`)
+  >> HO_MATCH_MP_TAC TC_INDUCT_LEFT1
+  >> SRW_TAC[][SC_DEF]
+  >> METIS_TAC[]
+QED
+
+Theorem EQC_INDUCT_RIGHT:
+  ∀R P.
+    (∀x. P x x) ∧
+    (∀x y z. P x y ∧ R y z ==> P x z) ∧
+    (∀x y z. P x y ∧ R z y ==> P x z)
+  ==> ∀x y. EQC R x y ==> P x y
+Proof
+  SRW_TAC[][EQC_THM, RC_DEF] >- SRW_TAC[][]
+  >> FIRST_X_ASSUM MP_TAC
+  >> Q.SPEC_TAC (`y`, `y`) >> Q.SPEC_TAC (`x`, `x`)
+  >> HO_MATCH_MP_TAC TC_INDUCT_RIGHT1
+  >> SRW_TAC[][SC_DEF]
+  >> METIS_TAC[]
+QED
+
+Theorem EQC_INDUCT_RSUBSET_LEFT:
+  ∀R P. Id ⊆ᵣ P ∧ P ∘ᵣ SC R ⊆ᵣ P ==> EQC R ⊆ᵣ P
+Proof
+  SRW_TAC[][RSUBSET, O_DEF, SC_THM, RUNION]
+  >> FIRST_X_ASSUM MP_TAC
+  >> Q.SPEC_TAC (`y`, `y`) >> Q.SPEC_TAC (`x`, `x`)
+  >> HO_MATCH_MP_TAC EQC_INDUCT_LEFT >> SRW_TAC[][]
+  >> METIS_TAC[]
+QED
+
+Theorem EQC_INDUCT_RSUBSET_RIGHT:
+  ∀R P. Id ⊆ᵣ P ∧ SC R ∘ᵣ P ⊆ᵣ P ==> EQC R ⊆ᵣ P
+Proof
+  SRW_TAC[][RSUBSET, O_DEF, SC_THM, RUNION]
+  >> FIRST_X_ASSUM MP_TAC
+  >> Q.SPEC_TAC (`y`, `y`) >> Q.SPEC_TAC (`x`, `x`)
+  >> HO_MATCH_MP_TAC EQC_INDUCT_RIGHT >> SRW_TAC[][]
+  >> METIS_TAC[]
 QED
 
 Theorem EQC_REFL[simp]:
