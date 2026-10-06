@@ -2811,7 +2811,7 @@ QED
 Theorem rmonotone_I[simp]:
   rmonotone I
 Proof
-  rw[rmonotone_def]
+  SRW_TAC[][rmonotone_def]
 QED
 
 (* rmonotone RC ∧ rmonotone SC ∧ rmonotone TC ∧ rmonotone RTC ∧ rmonotone EQC *)
@@ -2826,7 +2826,7 @@ Theorem rmonotone_RUNION:
   ∀f g. rmonotone f ∧ rmonotone g ==> rmonotone (λR. f R ∪ᵣ g R)
 Proof
   SRW_TAC[][rmonotone_def, RUNION_RSUBSET]
-  >> metis_tac[RSUBSET_RUNION]
+  >> METIS_TAC[RSUBSET_RUNION]
 QED
 
 Theorem rmonotone_RINTER:
@@ -2836,9 +2836,11 @@ Proof
   >> METIS_TAC[RINTER_RSUBSET]
 QED
 
-Definition rextensive_def:
-  rextensive b <=> ∀R. R ⊆ᵣ b R
-End
+val rextensive_def = new_definition(
+  "rextensive_def",
+  ``rextensive (b: ('a -> 'a -> bool) -> 'a -> 'a -> bool) <=>
+    ∀R. R ⊆ᵣ b R``
+);
 
 Theorem rextensive_o:
   ∀f g. rextensive f ∧ rextensive g ==> rextensive (f o g)
@@ -2849,7 +2851,7 @@ QED
 Theorem rextensive_I[simp]:
   rextensive I
 Proof
-  rw[rextensive_def]
+  SRW_TAC[][rextensive_def, RSUBSET_REFL]
 QED
 
 (* If you have a relation R with property P, then b R also has property P *)
