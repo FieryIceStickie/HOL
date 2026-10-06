@@ -852,26 +852,6 @@ Proof
   HO_MATCH_MP_TAC RTC_INDUCT THEN ASM_MESON_TAC [RTC_RULES]
 QED
 
-Theorem TC_INDUCT_RSUBSET_LEFT:
-  ∀R P. R ⊆ᵣ P ∧ P ∘ᵣ R ⊆ᵣ P ==> R⁺ ⊆ᵣ P
-Proof
-  SRW_TAC[][RSUBSET, O_DEF]
-  >> FIRST_X_ASSUM MP_TAC
-  >> Q.SPEC_TAC (`y`, `y`) >> Q.SPEC_TAC (`x`, `x`)
-  >> HO_MATCH_MP_TAC TC_INDUCT_LEFT1 >> SRW_TAC[][]
-  >> METIS_TAC[]
-QED
-
-Theorem TC_INDUCT_RSUBSET_RIGHT:
-  ∀R P. R ⊆ᵣ P ∧ R ∘ᵣ P ⊆ᵣ P ==> R⁺ ⊆ᵣ P
-Proof
-  SRW_TAC[][RSUBSET, O_DEF]
-  >> FIRST_X_ASSUM MP_TAC
-  >> Q.SPEC_TAC (`y`, `y`) >> Q.SPEC_TAC (`x`, `x`)
-  >> HO_MATCH_MP_TAC TC_INDUCT_RIGHT1 >> SRW_TAC[][]
-  >> METIS_TAC[]
-QED
-
 Theorem EQC_INDUCTION:
     !R P. (!x y. R x y ==> P x y) /\
           (!x. P x x) /\
@@ -915,26 +895,6 @@ Proof
   >> Q.SPEC_TAC (`y`, `y`) >> Q.SPEC_TAC (`x`, `x`)
   >> HO_MATCH_MP_TAC TC_INDUCT_RIGHT1
   >> SRW_TAC[][SC_DEF]
-  >> METIS_TAC[]
-QED
-
-Theorem EQC_INDUCT_RSUBSET_LEFT:
-  ∀R P. Id ⊆ᵣ P ∧ P ∘ᵣ SC R ⊆ᵣ P ==> EQC R ⊆ᵣ P
-Proof
-  SRW_TAC[][RSUBSET, O_DEF, SC_THM, RUNION]
-  >> FIRST_X_ASSUM MP_TAC
-  >> Q.SPEC_TAC (`y`, `y`) >> Q.SPEC_TAC (`x`, `x`)
-  >> HO_MATCH_MP_TAC EQC_INDUCT_LEFT >> SRW_TAC[][]
-  >> METIS_TAC[]
-QED
-
-Theorem EQC_INDUCT_RSUBSET_RIGHT:
-  ∀R P. Id ⊆ᵣ P ∧ SC R ∘ᵣ P ⊆ᵣ P ==> EQC R ⊆ᵣ P
-Proof
-  SRW_TAC[][RSUBSET, O_DEF, SC_THM, RUNION]
-  >> FIRST_X_ASSUM MP_TAC
-  >> Q.SPEC_TAC (`y`, `y`) >> Q.SPEC_TAC (`x`, `x`)
-  >> HO_MATCH_MP_TAC EQC_INDUCT_RIGHT >> SRW_TAC[][]
   >> METIS_TAC[]
 QED
 
@@ -3003,4 +2963,48 @@ Proof
   >> FIRST_X_ASSUM irule >> SRW_TAC[][]
   >- METIS_TAC[rpreserves_def, is_closure_op_closed]
   >> METIS_TAC[is_closure_op_def, rmonotone_def]
+QED
+
+(* ==========================================================================
+   Higher order forms of induction theorems for closures
+   ===========================================================================*)
+
+Theorem TC_INDUCT_RSUBSET_LEFT:
+  ∀R P. R ⊆ᵣ P ∧ P ∘ᵣ R ⊆ᵣ P ==> R⁺ ⊆ᵣ P
+Proof
+  SRW_TAC[][RSUBSET, O_DEF]
+  >> FIRST_X_ASSUM MP_TAC
+  >> Q.SPEC_TAC (`y`, `y`) >> Q.SPEC_TAC (`x`, `x`)
+  >> HO_MATCH_MP_TAC TC_INDUCT_LEFT1 >> SRW_TAC[][]
+  >> METIS_TAC[]
+QED
+
+Theorem TC_INDUCT_RSUBSET_RIGHT:
+  ∀R P. R ⊆ᵣ P ∧ R ∘ᵣ P ⊆ᵣ P ==> R⁺ ⊆ᵣ P
+Proof
+  SRW_TAC[][RSUBSET, O_DEF]
+  >> FIRST_X_ASSUM MP_TAC
+  >> Q.SPEC_TAC (`y`, `y`) >> Q.SPEC_TAC (`x`, `x`)
+  >> HO_MATCH_MP_TAC TC_INDUCT_RIGHT1 >> SRW_TAC[][]
+  >> METIS_TAC[]
+QED
+
+Theorem EQC_INDUCT_RSUBSET_LEFT:
+  ∀R P. Id ⊆ᵣ P ∧ P ∘ᵣ SC R ⊆ᵣ P ==> EQC R ⊆ᵣ P
+Proof
+  SRW_TAC[][RSUBSET, O_DEF, SC_THM, RUNION]
+  >> FIRST_X_ASSUM MP_TAC
+  >> Q.SPEC_TAC (`y`, `y`) >> Q.SPEC_TAC (`x`, `x`)
+  >> HO_MATCH_MP_TAC EQC_INDUCT_LEFT >> SRW_TAC[][]
+  >> METIS_TAC[]
+QED
+
+Theorem EQC_INDUCT_RSUBSET_RIGHT:
+  ∀R P. Id ⊆ᵣ P ∧ SC R ∘ᵣ P ⊆ᵣ P ==> EQC R ⊆ᵣ P
+Proof
+  SRW_TAC[][RSUBSET, O_DEF, SC_THM, RUNION]
+  >> FIRST_X_ASSUM MP_TAC
+  >> Q.SPEC_TAC (`y`, `y`) >> Q.SPEC_TAC (`x`, `x`)
+  >> HO_MATCH_MP_TAC EQC_INDUCT_RIGHT >> SRW_TAC[][]
+  >> METIS_TAC[]
 QED
