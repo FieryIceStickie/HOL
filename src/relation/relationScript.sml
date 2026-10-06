@@ -2842,6 +2842,18 @@ Proof
   SRW_TAC[][rmonotone_def, RSUBSET] >> METIS_TAC[]
 QED
 
+Theorem rmonotone_o:
+  ∀f g. rmonotone f ∧ rmonotone g ==> rmonotone (f o g)
+Proof
+  SRW_TAC[][rmonotone_def] >> METIS_TAC[RSUBSET_TRANS]
+QED
+
+Theorem rmonotone_I[simp]:
+  rmonotone I
+Proof
+  rw[rmonotone_def]
+QED
+
 (* rmonotone RC ∧ rmonotone SC ∧ rmonotone TC ∧ rmonotone RTC ∧ rmonotone EQC *)
 fun rmonotone_from_thm thm = thm |> GEN_ALL |> MATCH_MP (iffRL rmonotone_thm)
 Theorem rmonotone_closures[simp] =
@@ -2851,15 +2863,33 @@ Theorem rmonotone_closures[simp] =
   |> LIST_CONJ;
 
 Theorem rmonotone_RUNION:
-  ∀R. rmonotone ($RUNION R)
+  ∀f g. rmonotone f ∧ rmonotone g ==> rmonotone (λR. f R ∪ᵣ g R)
 Proof
-  SRW_TAC[][rmonotone_def, RUNION_RSUBSET, RSUBSET_RUNION, RSUBSET_REFL]
+  SRW_TAC[][rmonotone_def, RUNION_RSUBSET]
+  >> metis_tac[RSUBSET_RUNION]
 QED
 
 Theorem rmonotone_RINTER:
-  ∀R. rmonotone ($RINTER R)
+  ∀f g. rmonotone f ∧ rmonotone g ==> rmonotone (λR. f R ∩ᵣ g R)
 Proof
-  SRW_TAC[][rmonotone_def, RINTER_RSUBSET, RSUBSET_RINTER, RSUBSET_REFL]
+  SRW_TAC[][rmonotone_def, RSUBSET_RINTER]
+  >> METIS_TAC[RINTER_RSUBSET]
+QED
+
+Definition rextensive_def:
+  rextensive b <=> ∀R. R ⊆ᵣ b R
+End
+
+Theorem rextensive_o:
+  ∀f g. rextensive f ∧ rextensive g ==> rextensive (f o g)
+Proof
+  SRW_TAC[][rextensive_def] >> METIS_TAC[RSUBSET_TRANS]
+QED
+
+Theorem rextensive_I[simp]:
+  rextensive I
+Proof
+  rw[rextensive_def]
 QED
 
 (* If you have a relation R with property P, then b R also has property P *)
@@ -2871,6 +2901,12 @@ val rpreserves_def = new_definition(
 
 Theorem rpreserves_o:
   ∀P a b. rpreserves P a ∧ rpreserves P b ==> rpreserves P (a o b)
+Proof
+  SRW_TAC[][rpreserves_def]
+QED
+
+Theorem rpreserves_I[simp]:
+  ∀P. rpreserves P I
 Proof
   SRW_TAC[][rpreserves_def]
 QED
