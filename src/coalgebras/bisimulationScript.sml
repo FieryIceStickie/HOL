@@ -448,7 +448,7 @@ QED
 (* BISIM upto theorems *)
 
 Definition SIM_STEP_def:
-  SIM_STEP ts R = λp q. ∀l p'. ts p l p' ==> ∃q'. ts q l q' ∧ R p' q'
+  SIM_STEP ts R p q <=> ∀l p'. ts p l p' ==> ∃q'. ts q l q' ∧ R p' q'
 End
 
 Theorem rmonotone_SIM_STEP[simp]:
@@ -556,7 +556,7 @@ End
 
 Theorem BISIM_REL_UPTO_SOUND:
   ∀ts f. BISIM_SOUND ts f ∧ rextensive f ==>
-  (BISIM_REL ts p q <=> ∃R. R p q ∧ R ⊆ᵣ BISIM_STEP ts (f R))
+  ∀p q. (BISIM_REL ts p q <=> ∃R. R p q ∧ R ⊆ᵣ BISIM_STEP ts (f R))
 Proof
   rw[EQ_IMP_THM, rextensive_def]
   >- metis_tac[BISIM_STEP_MONO, BISIM_STEP_BISIM_REL]
@@ -595,31 +595,29 @@ Proof
 QED
 
 Theorem BISIM_REL_UPTO_COMPAT_thm:
-  ∀ts f R p q.
-    BISIM_COMPAT ts f ∧
-    R p q ∧ R ⊆ᵣ BISIM_STEP ts (f R)
-  ==> BISIM_REL ts p q
+  ∀ts f. BISIM_COMPAT ts f ∧ rextensive f ==>
+    (∀p q. BISIM_REL ts p q <=> ∃R. R p q ∧ R ⊆ᵣ BISIM_STEP ts (f R))
 Proof
-  rw[] >> metis_tac[BISIM_COMPAT_SOUND, BISIM_SOUND_def, RSUBSET]
+  rw[EQ_IMP_THM, rextensive_def]
+  >- metis_tac[BISIM_STEP_BISIM_REL, BISIM_STEP_MONO]
+  >> metis_tac[RSUBSET, BISIM_COMPAT_SOUND, BISIM_SOUND_def]
 QED
 
 Theorem BISIM_REL_UPTO_CONTAINS_COMPAT_thm:
-  ∀ts f g R p q.
-    (∀R. f R ⊆ᵣ g R) ∧ BISIM_COMPAT ts g ∧
-    R p q ∧ R ⊆ᵣ BISIM_STEP ts (f R)
-  ==> BISIM_REL ts p q
+  ∀ts f g. (∀R. f R ⊆ᵣ g R) ∧ BISIM_COMPAT ts g ∧ rextensive f ==>
+    (∀p q. BISIM_REL ts p q <=> ∃R. R p q ∧ R ⊆ᵣ BISIM_STEP ts (f R))
 Proof
-  rw[]
-  >> HO_MATCH_MP_TAC BISIM_REL_UPTO_COMPAT_thm
-  >> metis_tac[BISIM_STEP_MONO, RSUBSET_TRANS]
+  rw[EQ_IMP_THM, rextensive_def]
+  >- metis_tac[BISIM_STEP_BISIM_REL, BISIM_STEP_MONO]
+  >> metis_tac[RSUBSET, BISIM_COMPAT_SOUND, BISIM_SOUND_def, BISIM_STEP_MONO, RSUBSET_TRANS]
 QED
 
 Theorem BISIM_REL_UPTO_COMPAT_coind:
-  ∀ts f. BISIM_COMPAT ts f ==> 
+  ∀ts f. BISIM_COMPAT ts f ==>
     ∀R. R ⊆ᵣ BISIM_STEP ts (f R)
       ==> ∀p0 q0. R p0 q0 ==> BISIM_REL ts p0 q0
 Proof
-  metis_tac[BISIM_REL_UPTO_COMPAT_thm]
+  metis_tac[RSUBSET, BISIM_COMPAT_SOUND, BISIM_SOUND_def, BISIM_STEP_MONO]
 QED
 
 Theorem BISIM_REL_UPTO_CONTAINS_COMPAT_coind:
@@ -627,7 +625,7 @@ Theorem BISIM_REL_UPTO_CONTAINS_COMPAT_coind:
     ∀R. R ⊆ᵣ BISIM_STEP ts (f R)
       ==> ∀p0 q0. R p0 q0 ==> BISIM_REL ts p0 q0
 Proof
-  metis_tac[BISIM_REL_UPTO_CONTAINS_COMPAT_thm]
+  metis_tac[RSUBSET, BISIM_COMPAT_SOUND, BISIM_SOUND_def, BISIM_STEP_MONO, RSUBSET_TRANS]
 QED
 
 Theorem BISIM_COMPAT_I[simp]:
@@ -647,11 +645,17 @@ Proof
   >> rw[RSUBSET_RUNION, RSUBSET_REFL]
 QED
 
-Theorem rpreserves_symmetric_STRONG[simp]:
+Theorem rpreserves_symmetric_strong[simp]:
   ∀ts. rpreserves symmetric (λR. R ∪ᵣ BISIM_REL ts)
 Proof
   rw[rpreserves_def, symmetric_def, RUNION]
   >> metis_tac[BISIM_REL_sym, symmetric_def]
+QED
+
+Theorem rextensive_strong[simp]:
+  ∀ts. rextensive (λR. R ∪ᵣ BISIM_REL ts)
+Proof
+  rw[rextensive_def, RSUBSET_RUNION, RSUBSET_REFL]
 QED
 
 Theorem BISIM_COMPAT_CLOSURE:
@@ -678,28 +682,35 @@ Definition BISIM_BRACKET_def:
 End
 
 Theorem BISIM_BRACKET_thm:
-  BISIM_BRACKET ts R p q <=> ∃p' q'.
-    BISIM_REL ts p p' ∧ R p' q' ∧ BISIM_REL ts q' q
+  ∀p q. BISIM_BRACKET ts R p q <=> ∃u v.
+    BISIM_REL ts p u ∧ R u v ∧ BISIM_REL ts v q
 Proof
   rw[BISIM_BRACKET_def, O_DEF]
   >> metis_tac[]
 QED
 
-Theorem rpreserves_symmetric_BISIM_BRACKET[simp]:
+Theorem rpreserves_symmetric_bracket[simp]:
   ∀ts. rpreserves symmetric (BISIM_BRACKET ts)
 Proof
   rw[BISIM_BRACKET_thm, rpreserves_def, symmetric_def]
   >> metis_tac[BISIM_REL_sym, symmetric_def]
 QED
 
-Theorem BISIM_BRACKET_RSUBSET_EQC_STRONG:
+Theorem rextensive_bracket[simp]:
+  ∀ts. rextensive (BISIM_BRACKET ts)
+Proof
+  rw[rextensive_def, BISIM_BRACKET_def, RSUBSET, O_DEF]
+  >> metis_tac[BISIM_REL_EQUIV_rules]
+QED
+
+Theorem BISIM_BRACKET_RSUBSET_EQC_strong:
   ∀ts R. BISIM_BRACKET ts R ⊆ᵣ EQC (R ∪ᵣ BISIM_REL ts)
 Proof
   rw[BISIM_BRACKET_thm, RSUBSET]
   >> metis_tac[EQC_TRANS, RUNION, EQC_R]
 QED
 
-Theorem BISIM_COMPAT_EQC_STRONG:
+Theorem BISIM_COMPAT_EQC_strong:
   ∀ts. BISIM_COMPAT ts (λR. EQC (R ∪ᵣ BISIM_REL ts))
 Proof
   `(f o g) x = f (g x)` by rw[]
@@ -721,132 +732,137 @@ Proof
             GSYM INV_RSUBSET, symmetric_inv_identity]
 QED
 
-Theorem BISIM_REL_UPTO_COMPAT_sym_thm:
-  ∀ts f R p q.
-    BISIM_COMPAT ts f ∧ rpreserves symmetric f ∧
-    symmetric R ∧ R p q ∧ R ⊆ᵣ SIM_STEP ts (f R)
-    ==> BISIM_REL ts p q
+Theorem BISIM_REL_RSUBSET_SIM_STEP:
+  ∀ts f. rextensive f ==> BISIM_REL ts ⊆ᵣ SIM_STEP ts (f (BISIM_REL ts))
 Proof
-  metis_tac[BISIM_REL_UPTO_COMPAT_thm, SIM_STEP_IMP_BISIM_STEP]
+   rw[Once $ GSYM BISIM_STEP_BISIM_REL, BISIM_STEP_def]
+   >> metis_tac[rextensive_def, RINTER_RSUBSET, SIM_STEP_MONO]
+QED
+
+Theorem BISIM_REL_UPTO_COMPAT_sym_thm:
+  ∀ts f.
+    BISIM_COMPAT ts f ∧ rpreserves symmetric f ∧ rextensive f ==>
+      (∀p q. BISIM_REL ts p q <=> ∃R. symmetric R ∧ R p q ∧ R ⊆ᵣ SIM_STEP ts (f R))
+Proof
+  rw[EQ_IMP_THM]
+  >- metis_tac[BISIM_REL_sym, BISIM_REL_RSUBSET_SIM_STEP]
+  >> metis_tac[BISIM_REL_UPTO_COMPAT_thm, SIM_STEP_IMP_BISIM_STEP]
 QED
 
 Theorem BISIM_REL_UPTO_CONTAINS_COMPAT_sym_thm:
-  ∀ts f g R p q.
-    (∀R. f R ⊆ᵣ g R) ∧ BISIM_COMPAT ts g ∧ rpreserves symmetric f ∧
-    symmetric R ∧ R p q ∧ R ⊆ᵣ SIM_STEP ts (f R)
-    ==> BISIM_REL ts p q
+  ∀ts f g.
+    (∀R. f R ⊆ᵣ g R) ∧ BISIM_COMPAT ts g ∧ rpreserves symmetric f ∧ rextensive f ==>
+      (∀p q. BISIM_REL ts p q <=> ∃R. symmetric R ∧ R p q ∧ R ⊆ᵣ SIM_STEP ts (f R))
 Proof
-  metis_tac[BISIM_REL_UPTO_CONTAINS_COMPAT_thm, SIM_STEP_IMP_BISIM_STEP]
+  rw[EQ_IMP_THM]
+  >- metis_tac[BISIM_REL_sym, BISIM_REL_RSUBSET_SIM_STEP]
+  >> metis_tac[BISIM_REL_UPTO_CONTAINS_COMPAT_thm, SIM_STEP_IMP_BISIM_STEP]
 QED
 
 Theorem BISIM_REL_UPTO_COMPAT_sym_coind:
-  ∀ts f R.
-    BISIM_COMPAT ts f ∧ rpreserves symmetric f ∧
-    symmetric R ∧ R ⊆ᵣ SIM_STEP ts (f R)
-    ==> ∀p0 q0. R p0 q0 ==> BISIM_REL ts p0 q0
+  ∀ts f.
+    BISIM_COMPAT ts f ∧ rpreserves symmetric f ==>
+      ∀R. symmetric R ∧ R ⊆ᵣ SIM_STEP ts (f R)
+        ==> ∀p0 q0. R p0 q0 ==> BISIM_REL ts p0 q0
 Proof
-  metis_tac[BISIM_REL_UPTO_COMPAT_sym_thm]
+  metis_tac[RSUBSET, BISIM_REL_UPTO_COMPAT_coind, SIM_STEP_IMP_BISIM_STEP]
 QED
 
 Theorem BISIM_REL_UPTO_CONTAINS_COMPAT_sym_coind:
-  ∀ts f g R.
-    (∀R. f R ⊆ᵣ g R) ∧ BISIM_COMPAT ts g ∧ rpreserves symmetric f ∧
-    symmetric R ∧ R ⊆ᵣ SIM_STEP ts (f R)
-    ==> ∀p0 q0. R p0 q0 ==> BISIM_REL ts p0 q0
+  ∀ts f g.
+    (∀R. f R ⊆ᵣ g R) ∧ BISIM_COMPAT ts g ∧ rpreserves symmetric f ==>
+      ∀R. symmetric R ∧ R ⊆ᵣ SIM_STEP ts (f R)
+        ==> ∀p0 q0. R p0 q0 ==> BISIM_REL ts p0 q0
 Proof
-  metis_tac[BISIM_REL_UPTO_CONTAINS_COMPAT_sym_thm]
+  metis_tac[RSUBSET, BISIM_REL_UPTO_CONTAINS_COMPAT_coind, SIM_STEP_IMP_BISIM_STEP]
 QED
 
 (* --- Template bisimulation theorems --- *)
 
 Theorem BISIM_STEP_full:
-  R1 ⊆ᵣ BISIM_STEP ts R2 <=> ∀p q. R1 p q ==> ∀l.
+  ∀ts R1 R2. R1 ⊆ᵣ BISIM_STEP ts R2 <=> ∀p q. R1 p q ==> ∀l.
     (∀p'. ts p l p' ==> ∃q'. ts q l q' ∧ R2 p' q') ∧
     (∀q'. ts q l q' ==> ∃p'. ts p l p' ∧ R2 p' q')
 Proof
   rw[BISIM_STEP_def, SIM_STEP_def, RINTER, RSUBSET] >> metis_tac[]
 QED
 
-fun make_bisim_compat_thm cmpt_thm upto_thm rules = gen_resolve_then (Pos hd) cmpt_thm upto_thm (SRULE $ [BISIM_STEP_full] @ rules);
-fun make_bisim_compat_coind cmpt_thm upto_thm rules =
-  MATCH_MP upto_thm (SPEC_ALL cmpt_thm)
-  |> SRULE ([BISIM_STEP_full, RSUBSET] @ rules)
-  |> GEN_ALL;
-
-Theorem BISIM_REL_strong_thm = make_bisim_compat_thm BISIM_COMPAT_strong BISIM_REL_UPTO_COMPAT_thm [RUNION];
-Theorem BISIM_REL_strong_coind = make_bisim_compat_coind BISIM_COMPAT_strong BISIM_REL_UPTO_COMPAT_coind [RUNION];
-
-
-
-Theorem BISIM_REL_strong_thm:
-  ∀ts.
-  BISIM_REL ts p0 q0 <=> ∃R. R p0 q0 ∧
-    (∀p q. R p q ⇒
-      ∀l. (∀p'. ts p l p' ⇒ ∃q'. ts q l q' ∧ (R p' q' ∨ BISIM_REL ts p' q')) ∧
-           (∀q'. ts q l q' ⇒ ∃p'. ts p l p' ∧ (R p' q' ∨ BISIM_REL ts p' q')))
+Theorem SIM_STEP_full:
+  ∀ts R1 R2. R1 ⊆ᵣ SIM_STEP ts R2 <=> ∀p q. R1 p q ==> ∀l p'. ts p l p' ==> ∃q'. ts q l q' ∧ R2 p' q'
 Proof
-  rw[EQ_IMP_THM]
-  >- (Q.EXISTS_TAC `BISIM_REL ts`
-      >> rw[BISIM_REL_def, BISIM_def]
-      >> metis_tac[])
-  >> rw[BISIM_REL_def, BISIM_def]
-  >> Q.EXISTS_TAC `λp q. R p q ∨ BISIM_REL ts p q`
-  >> metis_tac[BISIM_REL_def, BISIM_def]
+  rw[SIM_STEP_def, RSUBSET]
 QED
 
-Theorem BISIM_REL_strong_coind:
-  ∀ts R.
-    (∀p q. R p q ⇒
-      ∀l. (∀p'. ts p l p' ⇒ ∃q'. ts q l q' ∧ (R p' q' ∨ BISIM_REL ts p' q')) ∧
-           (∀q'. ts q l q' ⇒ ∃p'. ts p l p' ∧ (R p' q' ∨ BISIM_REL ts p' q')))
-  ==> ∀p0 q0. R p0 q0 ==> BISIM_REL ts p0 q0
-Proof
-  rw[EQ_IMP_THM] >> rw[Once BISIM_REL_strong_thm]
-  >> Q.EXISTS_TAC `R` >> rw[]
-  >> metis_tac[]
-QED
+fun discharge_compat specs rules {thm, coind, sym_thm, sym_coind} =
+  let
+    fun d th = th
+               |> Q.SPECL (`ts` :: specs)
+               |> SRULE (SIM_STEP_full :: BISIM_STEP_full :: rules)
+               |> GEN_ALL
+  in
+    {thm = d thm, coind = d coind, sym_thm = d sym_thm,
+     sym_coind = d sym_coind}
+  end
 
-Theorem BISIM_REL_sym_thm:
-  ∀ts R.
-  BISIM_REL ts p0 q0 <=> ∃R. symmetric R ∧ R p0 q0 ∧
-    (∀p q. R p q ⇒ ∀l p'. ts p l p' ⇒ ∃q'. ts q l q' ∧ R p' q')
-Proof
-  rw[EQ_IMP_THM, symmetric_def, BISIM_REL_def]
-  >| [Q.EXISTS_TAC `λp q. R p q ∨ R q p`, rw[]]
-  >> metis_tac[BISIM_INV, BISIM_def]
-QED
+val compat_thms =
+  {thm = BISIM_REL_UPTO_COMPAT_thm,
+   coind = BISIM_REL_UPTO_COMPAT_coind,
+   sym_thm = BISIM_REL_UPTO_COMPAT_sym_thm,
+   sym_coind = BISIM_REL_UPTO_COMPAT_sym_coind}
+val contains_compat_thms =
+  {thm = BISIM_REL_UPTO_CONTAINS_COMPAT_thm,
+   coind = BISIM_REL_UPTO_CONTAINS_COMPAT_coind,
+   sym_thm = BISIM_REL_UPTO_CONTAINS_COMPAT_sym_thm,
+   sym_coind = BISIM_REL_UPTO_CONTAINS_COMPAT_sym_coind}
 
-Theorem BISIM_REL_sym_coind:
-  ∀ts R. symmetric R ∧
-    (∀p q. R p q ⇒ ∀l p'. ts p l p' ⇒ ∃q'. ts q l q' ∧ R p' q')
-  ==> ∀p0 q0. R p0 q0 ==> BISIM_REL ts p0 q0
-Proof
-  rw[EQ_IMP_THM] >> rw[Once BISIM_REL_sym_thm]
-  >> Q.EXISTS_TAC `R` >> rw[]
-  >> metis_tac[]
-QED
+(* The four variants, writing STEP R for the transfer condition on R:
+     thm        BISIM_REL ts p q ⇔ ∃R. R p q ∧ STEP R
+     coind      STEP R ⇒ ∀p0 q0. R p0 q0 ⇒ BISIM_REL ts p0 q0
+     sym_thm    as thm, but R symmetric and STEP R only the forward half
+     sym_coind  as coind, likewise *)
 
-Theorem BISIM_REL_sym_strong_thm:
-  ∀ts R.
-  BISIM_REL ts p0 q0 <=> ∃R. symmetric R ∧ R p0 q0 ∧
-    (∀p q. R p q ⇒ ∀l p'. ts p l p'
-      ==> ∃q'. ts q l q' ∧ (R p' q' ∨ BISIM_REL ts p' q'))
-Proof
-  rw[EQ_IMP_THM]
-  >- metis_tac[BISIM_REL_sym_thm]
-  >> PURE_ONCE_REWRITE_TAC[BISIM_REL_strong_thm]
-  >> Q.EXISTS_TAC `λp q. R p q ∨ R q p`
-  >> metis_tac[symmetric_def, BISIM_REL_EQUIV_rules]
-QED
+(* Up to bisimilarity, so proofs can step into BISIM_REL ts
+   E.g. BISIM_REL_sym_strong_thm:
+     ⊢ ∀ts p q.
+         BISIM_REL ts p q ⇔
+         ∃R. symmetric R ∧ R p q ∧
+             ∀p q. R p q ⇒ ∀l p'. ts p l p' ⇒
+               ∃q'. ts q l q' ∧ (R p' q' ∨ BISIM_REL ts p' q') *)
+val strong_thms =
+  compat_thms |> discharge_compat
+  [`λR. R ∪ᵣ BISIM_REL ts`]
+  [RUNION]
 
-Theorem BISIM_REL_sym_strong_coind:
-  ∀ts R. symmetric R ∧
-    (∀p q. R p q ==> ∀l p'. ts p l p'
-      ==> ∃q'. ts q l q' ∧ (R p' q' ∨ BISIM_REL ts p' q'))
-  ==> ∀p0 q0. R p0 q0 ==> BISIM_REL ts p0 q0
-Proof
-  rw[EQ_IMP_THM] >> rw[Once BISIM_REL_sym_strong_thm]
-  >> Q.EXISTS_TAC `R` >> rw[]
-  >> metis_tac[]
-QED
+Theorem BISIM_REL_strong_thm       = #thm strong_thms
+Theorem BISIM_REL_strong_coind     = #coind strong_thms
+Theorem BISIM_REL_sym_strong_thm   = #sym_thm strong_thms
+Theorem BISIM_REL_sym_strong_coind = #sym_coind strong_thms
 
+(* Up to bisimilarity on either side, so proofs can rely on bisimulation rewrites on either side
+   E.g. BISIM_REL_sym_bracket_thm:
+     ⊢ ∀ts p q.
+         BISIM_REL ts p q ⇔
+         ∃R. symmetric R ∧ R p q ∧
+             ∀p q. R p q ⇒ ∀l p'. ts p l p' ⇒
+               ∃q'. ts q l q' ∧
+                    ∃u v. BISIM_REL ts p' u ∧ R u v ∧ BISIM_REL ts v q' *)
+val bracket_thms =
+  contains_compat_thms |> discharge_compat
+  [`BISIM_BRACKET ts`, `λR. EQC (R ∪ᵣ BISIM_REL ts)`]
+  [BISIM_BRACKET_RSUBSET_EQC_strong, BISIM_COMPAT_EQC_strong, BISIM_BRACKET_thm]
+
+Theorem BISIM_REL_bracket_thm       = #thm bracket_thms
+Theorem BISIM_REL_bracket_coind     = #coind bracket_thms
+Theorem BISIM_REL_sym_bracket_thm   = #sym_thm bracket_thms
+Theorem BISIM_REL_sym_bracket_coind = #sym_coind bracket_thms
+
+(* Plain bisimulation (up to I), only the symmetric variants are new.
+   E.g. BISIM_REL_sym_thm:
+     ⊢ ∀ts p q.
+         BISIM_REL ts p q ⇔
+         ∃R. symmetric R ∧ R p q ∧
+             ∀p q. R p q ⇒ ∀l p'. ts p l p' ⇒ ∃q'. ts q l q' ∧ R p' q' *)
+val regular_thms = compat_thms |> discharge_compat [`I`] []
+
+Theorem BISIM_REL_sym_thm   = #sym_thm regular_thms
+Theorem BISIM_REL_sym_coind = #sym_coind regular_thms
