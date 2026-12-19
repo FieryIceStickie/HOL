@@ -17,62 +17,9 @@
 Theory ctree
 Ancestors
   pred_set arithmetic list rich_list option relation sum pair
-  combin bisimulation itreeTau quotient prim_rec
+  combin bisimulation itreeTau
 Libs
-  pred_setLib term_tactic mp_then BasicProvers dep_rewrite quotientLib
-
-Theorem MAX_SUC:
-  MAX (SUC n) (SUC m) = SUC (MAX n m)
-Proof
-  rw[MAX_DEF]
-QED
-
-Theorem MAX_SET_IMAGE_SUC:
-  FINITE P ∧ P ≠ ∅ ==> MAX_SET (IMAGE SUC P) = SUC (MAX_SET P)
-Proof
-  Induct_on `FINITE` >> rw[MAX_SET_THM]
-  >> Cases_on `P = ∅` >> gvs[MAX_SUC]
-QED
-
-Theorem DIFF_EMPTY_IMP_EQ:
-  s DIFF t = ∅ ∧ t DIFF s = ∅ <=> s = t
-Proof
-  rw[EXTENSION] >> metis_tac[]
-QED
-
-Theorem MAX_SET_BIGUNION:
-  FINITE Ps ∧ (∀P. P ∈ Ps ==> FINITE P) ∧ (∃P. P ∈ Ps ∧ P ≠ ∅)
-    ==> ∃P. P ∈ Ps ∧ MAX_SET P = MAX_SET (BIGUNION Ps) ∧
-        ∀P'. P' ∈ Ps ==> MAX_SET P' ≤ MAX_SET P
-Proof
-  rw[] >> `MAX_SET (BIGUNION Ps) ∈ BIGUNION Ps` by (
-    irule MAX_SET_IN_SET
-    >> rw[FINITE_BIGUNION, EXTENSION]
-    >- metis_tac[]
-    >> qexists `P` >> rw[]
-    >> gvs[EXTENSION] >> metis_tac[]
-  )
-  >> gvs[BIGUNION] >> gvs[GSYM BIGUNION]
-  >> qexists `s` >> simp[] >> conj_asm1_tac
-  >> DEP_REWRITE_TAC[MAX_SET_TEST_IFF] >> rw[]
-  >- (rw[EXTENSION] >> metis_tac[]) 
-  >- (irule X_LE_MAX_SET >> rw[FINITE_BIGUNION] >> rpt (goal_assum $ dxrule_at Any))
-  >> Cases_on `P' = ∅` >> rw[]
-  >> irule X_LE_MAX_SET >> rw[FINITE_BIGUNION]
-  >> irule_at (Pos hd) MAX_SET_IN_SET >> rw[]
-QED
-
-Theorem FINITE_SET_OF_SETS_UPPER_BOUNDED:
-  (∀P. P ∈ Ps ==> FINITE P ∧ MAX_SET P ≤ n) ==> FINITE Ps
-Proof
-  rw[] >> irule SUBSET_FINITE_I
-  >> qexists `POW {k | k ≤ n}`
-  >> rw[num_FINITE]
-  >- metis_tac[]
-  >> rw[SUBSET_DEF, IN_POW]
-  >> first_x_assum dxrule >> rw[]
-  >> metis_tac[X_LE_MAX_SET, LE_TRANS]
-QED
+  pred_setLib term_tactic mp_then BasicProvers dep_rewrite
 
 (* Used with irule_at for bisimulation *)
 Theorem rel_exact_lemma[local]:
@@ -423,7 +370,7 @@ QED
 val _ = TypeBase.export [
   TypeBasePure.mk_datatype_info {
       ax = TypeBasePure.ORIG TRUTH,
-      induction = TypeBasePure.ORIG ctree_bisimulation,
+      induction = TypeBasePure.ORIG TRUTH,
       case_def = ctree_CASE,
       case_cong = ctree_CASE_cong,
       case_eq = ctree_CASE_eq,
@@ -586,7 +533,6 @@ Proof
   rw[SNOC_APPEND, ctree_index_append_eq]
 QED
 
-
 (* -----------------------------------------------------------------------------------
      1. Equational Theory
    -----------------------------------------------------------------------------------
@@ -691,9 +637,9 @@ Definition RRet_def:
   RRet r = Ret (INR r)
 End
 
-(* We define 9 primitives/constants/combinators:
+(* We define 11 primitives/constants/combinators:
      Ret, Tau, Vis, Br, Guard, BrS, Step, ctree_stuck, ctree_spin, LRet, RRet
-   There are 9C2 + 9 = 45 pairs to develop equations for.
+   There are 11C2 + 11 = 66 pairs to develop equations for.
    ctree_11 gives 4
    ctree_distinct gives 6
    ctree_comb_distinct gives 16 + 3 + 2 + 16 + 1 = 38
@@ -1059,7 +1005,7 @@ Theorem values_bind_eq_ret:
   (∀x. x ∈ values t ==> k x = Ret x) ==> ctree_bind t k = t
 Proof
   rw[] >> `ctree_bind t k = ctree_bind t Ret` suffices_by rw[Excl "values_bind_eq"]
-  >> rw[Excl "ctree_bind_right_identity"]
+  >> rw[]
   >> metis_tac[IN_DEF]
 QED
 
@@ -1142,12 +1088,6 @@ Theorem retless_simps[simp] =
     CONJ_LIST 3 retless_tauvisbr @
     CONJ_LIST 7 retless_combs
   )
-
-Theorem retless_bind:
-  retless (ctree_bind p k) <=> ∀r. values p r ==> retless (k r)
-Proof
-  rw[retless_iff_not_values] >> metis_tac[]
-QED
 
 Theorem retless_bind:
   retless (ctree_bind p k) <=> ∀r. values p r ==> retless (k r)
@@ -1444,7 +1384,7 @@ QED
 
 Theorem ctree_iter_alpha:
   ∀seeds f (body: 'e -> ('a, 'b, 'c, 'e + 'd) ctree) body' seed seed'.
-  iter_vars (body: 'e -> ('a, 'b, 'c, 'e + 'd) ctree) ∪ {seed} ⊆ seeds ∧
+  iter_vars body ∪ {seed} ⊆ seeds ∧
   INJ f seeds UNIV ∧
   seed' = f seed ∧
   (∀s. s ∈ seeds ==> body' (f s) = ctree_bind (body s) (Ret o SUM_MAP f I))
@@ -1549,66 +1489,17 @@ Proof
   rw[EXTENSION] >> irule_at Any ctree_heights_zero
 QED
 
-Theorem ctree_heights_closed_below[local]:
-  n ≤ m ∧ m ∈ ctree_heights t ==> n ∈ ctree_heights t
-Proof
-  rw[ctree_heights_def, IS_SOME_EXISTS]
-  >> qexists `TAKE n path` >> rw[]
-  >> metis_tac[TAKE_DROP, ctree_index_append_eq]
-QED
-
-Theorem ctree_heights_cases:
-  ∀t.
-    (FINITE (ctree_heights t) ∧ ∃n. ctree_heights t = {k | k ≤ n}) ∨
-    (INFINITE (ctree_heights t) ∧ ctree_heights t = UNIV)
-Proof
-  rw[] >> Cases_on `FINITE (ctree_heights t)` >> rw[] >- (
-    qexists `MAX_SET (ctree_heights t)`
-    >> rw[EXTENSION, EQ_IMP_THM, X_LE_MAX_SET]
-    >> irule ctree_heights_closed_below
-    >> goal_assum $ dxrule_at (Pos hd)
-    >> rw[MAX_SET_IN_SET]
-  )
-  >> rw[EXTENSION]
-  >> dxrule_at Concl $ iffRL num_FINITE >> rw[NOT_LE]
-  >> metis_tac[ctree_heights_closed_below, LT_IMP_LE]
-QED
-
-Theorem ctree_heights_ret[local]:
-  ctree_heights (Ret r) = {0}
-Proof
-  rw[ctree_heights_def, EXTENSION, IS_SOME_EXISTS]
-QED
-
 Theorem ctree_heights_simps[simp]:
-  ctree_heights (Ret r) = {0} ∧
-  ctree_heights (Tau u) = {0} ∪ IMAGE SUC (ctree_heights u) ∧
-  ctree_heights (Vis e g) = {0} ∪ IMAGE SUC (BIGUNION {ctree_heights (g a) | a | T}) ∧
-  ctree_heights (Br k) = {0} ∪ IMAGE SUC (BIGUNION {ctree_heights (k v) | v | T})
+  (n ∈ ctree_heights (Ret r) <=> n = 0) ∧
+  (SUC n ∈ ctree_heights (Tau u) <=> n ∈ ctree_heights u) ∧
+  (SUC n ∈ ctree_heights (Vis e g) <=> ∃a. n ∈ ctree_heights (g a)) ∧
+  (SUC n ∈ ctree_heights (Br k) <=> ∃v. n ∈ ctree_heights (k v))
 Proof
-  rw[ctree_heights_ret] >> (
-    irule SUBSET_ANTISYM >> rw[SUBSET_DEF, ctree_heights_def, IS_SOME_EXISTS]
-    >- (Cases_on `path` >> gvs[SF DNF_ss] >> metis_tac[])
-    >> gvs[SPECIFICATION]
+  rw[ctree_heights_def, IS_SOME_EXISTS] >> (
+    rw[EQ_IMP_THM]
+    >- (Cases_on `path` >> gvs[] >> metis_tac[])
+    >> qrefine `h::p` >> rw[] >> metis_tac[]
   )
-  >> qrefine `h::p` >> rw[] >> metis_tac[]
-QED
-
-Theorem ctree_heights_combs_simps[simp]:
-  ctree_heights (Guard t) = {0} ∪ IMAGE SUC (ctree_heights t) ∧
-  ctree_heights (BrS k) = {0; 1} ∪ IMAGE (SUC o SUC) (BIGUNION {ctree_heights (k v) | v | T}) ∧
-  ctree_heights (Step t) = {0; 1} ∪ IMAGE (SUC o SUC) (ctree_heights t) ∧
-  ctree_heights (LRet s) = {0} ∧
-  ctree_heights (RRet r') = {0}
-Proof
-  rw[Guard_def, BrS_def, Step_def, LRet_def, RRet_def]
-  >> `{0; 1} = {0} ∪ {1}` by rw[EXTENSION]
-  >> rw[GSYM UNION_ASSOC] >> cong_tac (SOME 1)
-  >- (cong_tac (SOME 1) >> rw[EXTENSION] >> metis_tac[])
-  >> rw[IMAGE_o]
-  >> irule SUBSET_ANTISYM >> rw[SUBSET_DEF]
-  >> gvs[SF DNF_ss]
-  >> goal_assum $ dxrule_at Any
 QED
 
 Theorem ctree_heights_stuck_spin_simps[simp]:
@@ -1620,6 +1511,14 @@ Proof
   >| map qexists [`brE v::path`, `tauE::path`] >> rw[]
 QED
 
+Theorem ctree_heights_closed_below[local]:
+  n ≤ m ∧ m ∈ ctree_heights t ==> n ∈ ctree_heights t
+Proof
+  rw[ctree_heights_def, IS_SOME_EXISTS]
+  >> qexists `TAKE n path` >> rw[]
+  >> metis_tac[TAKE_DROP, ctree_index_append_eq]
+QED
+
 Definition ctree_height_def:
   ctree_height t =
     if FINITE (ctree_heights t)
@@ -1627,31 +1526,57 @@ Definition ctree_height_def:
     else NONE
 End
 
-Theorem ctree_heights_nonempty_lemma:
-  {ctree_heights (f x) | x | T} ≠ ∅ ∧
-  {ctree_heights (f x) | x | T} ≠ {∅}
+Theorem ctree_heights_height:
+  ∀t. ctree_heights t =
+    case ctree_height t of
+    | NONE => UNIV
+    | SOME n => {k | k ≤ n}
 Proof
-  rw[] >> irule $ CONTRAPOS (iffRL DIFF_EMPTY_IMP_EQ) >> rw[]
-  >> rw[FUN_EQ_THM] >> metis_tac[]
+  rw[ctree_height_def] >- (
+    rw[EXTENSION, EQ_IMP_THM, X_LE_MAX_SET]
+    >> irule ctree_heights_closed_below
+    >> goal_assum $ dxrule_at (Pos hd)
+    >> rw[MAX_SET_IN_SET]
+  )
+  >> rw[EXTENSION]
+  >> dxrule_at Concl $ iffRL num_FINITE >> rw[NOT_LE]
+  >> metis_tac[ctree_heights_closed_below, LT_IMP_LE]
+QED
+
+Theorem ctree_height_some:
+  ∀t n. ctree_height t = SOME n <=> n ∈ ctree_heights t ∧ SUC n ∉ ctree_heights t
+Proof
+  rw[EQ_IMP_THM, ctree_heights_height]
+  >> Cases_on `ctree_height t` >> gvs[]
+QED
+
+Theorem ctree_height_bounded:
+  SUC n ∉ ctree_heights t <=> ∃j. ctree_height t = SOME j ∧ j ≤ n
+Proof
+  rw[ctree_heights_height] >> Cases_on `ctree_height t` >> rw[]
 QED
 
 Theorem ctree_height_zero[simp]:
   ctree_height t = SOME 0 <=> ∃r. t = Ret r
 Proof
-  Cases_on `t` >> rw[ctree_height_def, MAX_SET_UNION]
-  >> spose_not_then strip_assume_tac
-  >> last_x_assum mp_tac
-  >> DEP_REWRITE_TAC[MAX_SET_IMAGE_SUC] >> rw[]
-  >> rw[ctree_heights_nonempty_lemma]
+  Cases_on `t` >> rw[ctree_height_some]
 QED
 
-Theorem ctree_height_ret_tau[simp]:
-  ctree_height (Ret r) = SOME 0 ∧
+Theorem ctree_height_ret[simp]:
+  ctree_height (Ret r) = SOME 0
+Proof
+  rw[]
+QED
+
+Theorem ctree_height_tau:
   ctree_height (Tau u) = OPTION_MAP SUC (ctree_height u)
 Proof
-  rw[ctree_height_def]
-  >> DEP_REWRITE_TAC[MAX_SET_UNION, MAX_SET_IMAGE_SUC]
-  >> rw[]
+  Cases_on `ctree_height u` >> rw[] >- (
+    contr >> last_x_assum mp_tac >> rw[]
+    >> gvs[GSYM IS_SOME_EQ_NOT_NONE, IS_SOME_EXISTS, ctree_height_some]
+    >> Cases_on `x` >> gvs[] >> metis_tac[]
+  )
+  >> gvs[ctree_height_some]
 QED
 
 Theorem ctree_height_LRRet[simp]:
@@ -1669,26 +1594,10 @@ Theorem ctree_height_eq_some[simp]:
     (∃v. ctree_height (k v) = SOME m) ∧
     ∀v. ∃j. ctree_height (k v) = SOME j ∧ j ≤ m)
 Proof
-  rw[] >- metis_tac[] >> (
-    Cases_on `n` >- rw[] >> gvs[SF DNF_ss]
-    >> rename[`SOME (SUC n)`] >> eq_tac >- (
-      rw[ctree_height_def, SF DNF_ss, MAX_SET_UNION]
-      >> first_x_assum mp_tac
-      >> DEP_REWRITE_TAC[MAX_SET_IMAGE_SUC] >> rw[ctree_heights_nonempty_lemma]
-      >> dxrule MAX_SET_BIGUNION >> rw[SF DNF_ss]
-      >> metis_tac[]
-    )
-    >> strip_tac >> gvs[ctree_height_def]
-    >> conj_asm1_tac >> rw[]
-    >- (irule FINITE_SET_OF_SETS_UPPER_BOUNDED >> rw[SF DNF_ss] >> metis_tac[])
-    >- metis_tac[]
-    >> rw[MAX_SET_UNION, MAX_SET_IMAGE_SUC, ctree_heights_nonempty_lemma]
-    >> gvs[SF DNF_ss]
-    >> DEP_REWRITE_TAC[MAX_SET_TEST_IFF] >> rw[]
-    >> rw[ctree_heights_nonempty_lemma, SF DNF_ss]
-    >- (irule_at Any MAX_SET_IN_SET >> rw[])
-    >> metis_tac[X_LE_MAX_SET, LE_TRANS]
-  )
+  Cases_on `n`
+  >> rw[GSYM ctree_height_bounded]
+  >> rw[ctree_height_some]
+  >> metis_tac[]
 QED
 
 Theorem ctree_height_eq_some_comb[simp]:
@@ -1727,6 +1636,63 @@ Proof
   >> qexistsl [`sum_case ARB k`, `INR`] >> rw[FUN_EQ_THM]
 QED
 
+Theorem ctree_heights_bind:
+  n ∈ ctree_heights (ctree_bind t k) <=>
+    n ∈ ctree_heights t ∨ ∃path r m.
+    ctree_index path t = SOME (Ret r) ∧
+    m ∈ ctree_heights (k r) ∧ n = LENGTH path + m
+Proof
+  rw[ctree_heights_def, EQ_IMP_THM, IS_SOME_EXISTS] >- (
+    gvs[ctree_index_bind_cases]
+    >- metis_tac[]
+    >> metis_tac[ADD_COMM]
+  )
+  >- metis_tac[ctree_index_bind_rules]
+  >> qexists `path ++ path'` >> rw[ctree_index_bind_cases]
+  >> metis_tac[]
+QED
+
+Theorem ctree_height_bind_bounded[local]:
+  SUC n ∉ ctree_heights (ctree_bind t k) <=>
+    (∃j. ctree_height t = SOME j ∧ j ≤ n) ∧
+    ∀path r. ctree_index path t = SOME (Ret r) ==>
+      ∃m. ctree_height (k r) = SOME m ∧ LENGTH path + m ≤ n
+Proof
+  rw[ctree_heights_bind]
+  >> rw[ctree_height_bounded]
+  >> rw[EQ_IMP_THM] >- (
+    `LENGTH path ∈ ctree_heights t` by (rw[ctree_heights_def] >> qexists `path` >> rw[])
+    >> `LENGTH path ≤ n` by (contr >> gvs[NOT_LE, LESS_EQ, ctree_heights_height])
+    >> first_x_assum dxrule >> rw[]
+    >> first_x_assum $ qspec_then `SUC (n - LENGTH path)` strip_assume_tac
+    >> gvs[ctree_height_bounded]
+  )
+  >> first_x_assum dxrule >> rw[]
+  >> contr >> gvs[ctree_heights_height]
+QED
+
+Theorem ctree_height_bind:
+  ctree_height (ctree_bind t k) = SOME n <=>
+    (* n is either height t, or the depth of a leaf Ret r plus height (k r) *)
+    (ctree_height t = SOME n ∨ ∃path r m.
+      ctree_index path t = SOME (Ret r) ∧
+      ctree_height (k r) = SOME m ∧ n = LENGTH path + m) ∧
+    (* Height of base tree is bounded by n *)
+    (∃j. ctree_height t = SOME j ∧ j ≤ n) ∧
+    (* Height of a continuation is bounded by n *)
+    (∀path r. ctree_index path t = SOME (Ret r) ==>
+       ∃m. ctree_height (k r) = SOME m ∧ LENGTH path + m ≤ n)
+Proof
+  rw[Once ctree_height_some, GSYM ctree_height_bind_bounded, EQ_IMP_THM] >- (
+    gvs[Once ctree_heights_bind, ctree_height_bind_bounded, ctree_heights_height]
+    >> first_x_assum drule >> rw[] >> gvs[]
+    >> metis_tac[LE_ANTISYM]
+  )
+  >> gvs[ctree_height_bounded]
+  >> qpat_x_assum `ctree_height (ctree_bind _ _) = _` mp_tac
+  >> rw[Once ctree_height_some, ctree_height_bind_bounded]
+  >> first_x_assum dxrule >> rw[]
+QED
 
 (* -----------------------------------------------------------------------------------
      2. Bisimulation
@@ -1873,8 +1839,8 @@ QED
 
 (* Because ctree_label requires a return type to be specified, when binding across different
    types we want a way to say "these labels are the same".
-   When we have ctree_bind t k, I will conventionally use the left argument (l) for the label of
-   ctree_bind t k and the right arugment (l') for the label of t. *)
+   By convention, for ctree_bind t k, the left argument (l) is the label of
+   ctree_bind t k and the right argument (l') is the label of t. *)
 Definition ctree_lts_same_def:
   ctree_lts_same l l' <=> l = tau ∧ l' = tau ∨ ∃e a. l = obs e a ∧ l' = obs e a
 End
@@ -1890,7 +1856,7 @@ Proof
   rw[ctree_lts_same_def, EQ_IMP_THM]
 QED
 
-Theorem ctree_lts_sym:
+Theorem ctree_lts_same_sym:
   ctree_lts_same l l' ==> ctree_lts_same l' l
 Proof
   rw[ctree_lts_same_def] >> metis_tac[]
@@ -1934,22 +1900,6 @@ Definition ctree_sbisim_def:
   ctree_sbisim = BISIM_REL ctree_lts
 End
 
-Theorem ctree_bisim_step_thm:
-  ∀R1 R2. R1 ⊆ᵣ BISIM_STEP ctree_lts R2 <=>
-    (∀p q. R1 p q ⇒
-      ∀l. (∀p'. ctree_lts p l p' ⇒ ∃q'. ctree_lts q l q' ∧ R2 p' q') ∧
-           (∀q'. ctree_lts q l q' ⇒ ∃p'. ctree_lts p l p' ∧ R2 p' q'))
-Proof
-  rw[BISIM_STEP_def, RSUBSET] >> metis_tac[]
-QED
-
-Theorem ctree_sim_step_thm:
-  ∀R1 R2. R1 ⊆ᵣ SIM_STEP ctree_lts R2 <=>
-    ∀p q. R1 p q ⇒ ∀l p'. ctree_lts p l p' ⇒ ∃q'. ctree_lts q l q' ∧ R2 p' q'
-Proof
-  rw[SIM_STEP_def, RSUBSET] >> metis_tac[]
-QED
-
 fun spec_lts thm =
   thm
   |> INST_TYPE [
@@ -1957,45 +1907,32 @@ fun spec_lts thm =
     beta |-> ``:('a, 'c, 'd) ctree_label``
   ]
   |> Q.SPEC `ctree_lts`
-  |> SIMP_RULE std_ss [GSYM ctree_sbisim_def, ctree_sim_step_thm, ctree_bisim_step_thm]
+  |> SIMP_RULE std_ss [GSYM ctree_sbisim_def, SIM_STEP_full, BISIM_STEP_full]
 
 Theorem ctree_sbisim_upto_compat_thm = spec_lts BISIM_REL_UPTO_COMPAT_thm;
 Theorem ctree_sbisim_upto_contains_compat_thm = spec_lts BISIM_REL_UPTO_CONTAINS_COMPAT_thm;
 Theorem ctree_sbisim_upto_compat_coind = spec_lts BISIM_REL_UPTO_COMPAT_coind;
 Theorem ctree_sbisim_upto_contains_compat_coind = spec_lts BISIM_REL_UPTO_CONTAINS_COMPAT_coind;
 
-fun spec_upto thm compat rules =
-  thm
-  |> SRULE [Once $ GSYM AND_IMP_INTRO]
-  |> C MATCH_MP (spec_lts compat)
-  |> SRULE rules;
-
-fun spec_upto_eqc_strong thm =
-  thm
-  |> Q.SPECL [`BISIM_EXT ctree_lts`, `λR. EQC (R ∪ᵣ ctree_sbisim)`]
-  |> SRULE [Ntimes (GSYM AND_IMP_INTRO) 2]
-  |> C MATCH_MP (spec_lts BISIM_EXT_RSUBSET_EQC_STRONG)
-  |> C MATCH_MP (spec_lts BISIM_COMPAT_EQC_STRONG)
-  |> SRULE [BISIM_EXT_thm, GSYM ctree_sbisim_def]
-  
-Theorem ctree_sbisim_thm = spec_upto ctree_sbisim_upto_compat_thm BISIM_COMPAT_I [];
-Theorem ctree_sbisim_coind = spec_upto ctree_sbisim_upto_compat_coind BISIM_COMPAT_I [];
-Theorem ctree_sbisim_strong_thm = spec_upto ctree_sbisim_upto_compat_thm BISIM_COMPAT_strong [RUNION];
-Theorem ctree_sbisim_strong_coind = spec_upto ctree_sbisim_upto_compat_coind BISIM_COMPAT_strong [RUNION];
-Theorem ctree_sbisim_ext_thm = spec_upto_eqc_strong ctree_sbisim_upto_contains_compat_thm;
-Theorem ctree_sbisim_ext_coind = spec_upto_eqc_strong ctree_sbisim_upto_contains_compat_coind;
+Theorem ctree_sbisim_thm =
+  spec_lts BISIM_REL_def |> SRULE [FUN_EQ_THM, BISIM_def];
+Theorem ctree_sbisim_coind = spec_lts BISIM_REL_coind;
+Theorem ctree_sbisim_strong_thm = spec_lts BISIM_REL_strong_thm;
+Theorem ctree_sbisim_strong_coind = spec_lts BISIM_REL_strong_coind;
+Theorem ctree_sbisim_bracket_thm = spec_lts BISIM_REL_bracket_thm;
+Theorem ctree_sbisim_bracket_coind = spec_lts BISIM_REL_bracket_coind;
 
 Theorem ctree_sbisim_upto_compat_sym_thm = spec_lts BISIM_REL_UPTO_COMPAT_sym_thm;
 Theorem ctree_sbisim_upto_contains_compat_sym_thm = spec_lts BISIM_REL_UPTO_CONTAINS_COMPAT_sym_thm;
 Theorem ctree_sbisim_upto_compat_sym_coind = spec_lts BISIM_REL_UPTO_COMPAT_sym_coind;
 Theorem ctree_sbisim_upto_contains_compat_sym_coind = spec_lts BISIM_REL_UPTO_CONTAINS_COMPAT_sym_coind;
 
-Theorem ctree_sbisim_sym_thm = spec_upto ctree_sbisim_upto_compat_sym_thm BISIM_COMPAT_I [];
-Theorem ctree_sbisim_sym_coind = spec_upto ctree_sbisim_upto_compat_sym_coind BISIM_COMPAT_I [];
-Theorem ctree_sbisim_sym_strong_thm = spec_upto ctree_sbisim_upto_compat_sym_thm BISIM_COMPAT_strong [RUNION, Once ctree_sbisim_def];
-Theorem ctree_sbisim_sym_strong_coind = spec_upto ctree_sbisim_upto_compat_sym_coind BISIM_COMPAT_strong [RUNION, Once ctree_sbisim_def];
-Theorem ctree_sbisim_sym_ext_thm = spec_upto_eqc_strong ctree_sbisim_upto_contains_compat_sym_thm;
-Theorem ctree_sbisim_sym_ext_coind = spec_upto_eqc_strong ctree_sbisim_upto_contains_compat_sym_coind;
+Theorem ctree_sbisim_sym_thm = spec_lts BISIM_REL_sym_thm;
+Theorem ctree_sbisim_sym_coind = spec_lts BISIM_REL_sym_coind;
+Theorem ctree_sbisim_sym_strong_thm = spec_lts BISIM_REL_sym_strong_thm;
+Theorem ctree_sbisim_sym_strong_coind = spec_lts BISIM_REL_sym_strong_coind;
+Theorem ctree_sbisim_sym_bracket_thm = spec_lts BISIM_REL_sym_bracket_thm;
+Theorem ctree_sbisim_sym_bracket_coind = spec_lts BISIM_REL_sym_bracket_coind;
 
 (* It is almost never necessary to expand ctree_sbisim in the assumptions, since doing so
    would be extremely verbose and annoying to work with. These two theorems should be used
@@ -2038,7 +1975,6 @@ Theorem ctree_sbisim_inv[simp] =
   |> Q.SPEC `ctree_sbisim`
   |> fn t => MATCH_MP t (cj 2 ctree_sbisim_refl_sym_trans);
 
-
 (* Used for making symmetric rewrites *)
 Theorem ctree_sbisim_sym_eq[local]:
   ctree_sbisim p q <=>
@@ -2067,7 +2003,7 @@ Proof
   rpt conj_tac >> (
     eq_tac >> strip_tac
     >- (dxrule ctree_sbisim_lts >> rw[] >> metis_tac[ctree_label_distinct_11])
-    >> irule ctree_sbisim_strong_thm
+    >> irule $ iffRL ctree_sbisim_strong_thm
     >> irule_at Any rel_exact_lemma >> rw[]
   )
 QED
@@ -2077,7 +2013,7 @@ Theorem ctree_sbisim_br:
   (∀v'. ∃v. ctree_sbisim (k v) (k' v'))
     ==> ctree_sbisim (Br k) (Br k')
 Proof
-  rw[] >> irule ctree_sbisim_strong_thm
+  rw[] >> irule $ iffRL ctree_sbisim_strong_thm
   >> irule_at Any rel_exact_lemma >> rw[]
   >> metis_tac[ctree_sbisim_lts_rules]
 QED
@@ -2182,7 +2118,7 @@ Proof
   rw[] >> measureInduct_on `LENGTH path` >> rw[]
   >> Cases_on `path` using ctree_path_cases
   >> gvs[]
-End
+QED
 
 Theorem ctree_sbisim_values_lemma[local]:
   ctree_sbisim p q ==> values p ⊆ values q
@@ -2191,14 +2127,14 @@ Proof
   >> qid_spec_tac `q` >> qid_spec_tac `p`
   >> Induct_on `path` using ctree_path_ind >> rw[] >- (
     dxrule ctree_sbisim_index >> disch_then dxrule >> rw[]
-    >> Cases_on `q'` >> gvs[] >> goal_assum $ dxrule_at Any
+    >> Cases_on `q''` >> gvs[] >> goal_assum $ dxrule_at Any
   )
   >> gvs[ctree_index_append_eq]
   >> Cases_on `u` >> gvs[]
   >> dxrule ctree_sbisim_index >> rpt (disch_then dxrule) >> rw[SF DNF_ss]
   >| [all_tac, first_x_assum $ qspec_then `a` strip_assume_tac]
   >> first_x_assum dxrule_all >> rw[]
-  >> Cases_on `q'` >> gvs[]
+  >> Cases_on `q''` >> gvs[]
   >> qrefine `path'' ++ h::path`
   >> rw[ctree_index_append_eq]
   >> goal_assum $ dxrule_at Any
@@ -2346,7 +2282,7 @@ Definition ctree_head_def:
     | Ret r   => Ret' (ARet r)
     | Tau u   => Ret' (ATau u)
     | Vis e g => Ret' (AVis e g)
-    | Br  k   => Br' (λb. (k b))
+    | Br  k   => Br' k
   ) p: ('a, 'b, 'e, ('a, 'b, 'e, 'r) ACtree) ctree)
 End
 
@@ -2384,7 +2320,7 @@ Proof
   >> irule_at (Pos hd) rel_exact_lemma
   >> rw[] >> gvs[Once ctree_stuck_thm]
 QED
-  
+
 Theorem ctree_lts_head_cases:
   ∀p. ctree_lts (ctree_head p) l q ==>
     (∃r. ctree_lts p (val r) ctree_stuck ∧ l = val (ARet r) ∧ q = ctree_stuck) ∨
