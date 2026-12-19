@@ -2494,87 +2494,14 @@ Proof
   >> rpt (goal_assum $ dxrule_at Any)
 QED
 
-Theorem bind_rel_compat:
-  BISIM_COMPAT ctree_lts (λR. R ∪ᵣ bind_rel (:'e) R)
-Proof
-
-  rw[BISIM_COMPAT_def, bind_rel_def] >- (
-    `rmonotone (λR. I R ∪ᵣ bind_rel (:'e) R)` suffices_by rw[]
-    >> irule rmonotone_RUNION
-    >> rw[rmonotone_bind_rel]
-  )
-  >> rw[RUNION_RSUBSET]
-  >- rw[BISIM_STEP_MONO, RSUBSET_RUNION, RSUBSET_REFL]
-  >> rw[RSUBSET, ctree_bisim_step_thm, RUNION]
-  >> metis_tac[bind_rel_lts]
-  >- metis_tac[ctree_sbisim_lts_rules]
-  >- metis_tac[ctree_sbisim_lts_rules]
-
-QED
-
-Theorem bind_rel_SIM_STEP:
-  R ⊆ᵣ bind_rel (:'e) R ==> R ⊆ᵣ SIM_STEP ctree_lts (bind_rel (:'e) R)
-Proof
-  rw[ctree_sim_step_thm]
-  >> metis_tac[RSUBSET, bind_rel_lts]
-QED
-
-Theorem RSUBSET_EXT:
-  ∀R1 R2. R1 = R2 <=> (∀R. R ⊆ᵣ R1 <=> R ⊆ᵣ R2)
-Proof
-  rw[EQ_IMP_THM]
-  >> irule RSUBSET_ANTISYM
-  >> metis_tac[RSUBSET_REFL]
-QED
-
-Theorem SIM_STEP_bind_rel:
-  SIM_STEP ctree_lts (bind_rel (:'e) R) = bind_rel (:'e) R
-Proof
-  rw[ctree_sim_step_thm]
-  >> irule $ iffRL RSUBSET_EXT
-  >> rw[EQ_IMP_THM] >- (
-    gvs[RSUBSET, ctree_sim_step_thm]
-    >> rw[]
-    >> first_x_assum dxrule >> rw[]
-  )
-QED
-
 Theorem ctree_sbisim_bind_lemma[local]:
   symmetric R ∧ R p q ∧ R ⊆ᵣ (bind_rel (:'e) R) ==> ctree_sbisim p q
 Proof
-  rw[] >> irule ctree_sbisim_sym_thm
+  rw[] >> irule $ iffRL ctree_sbisim_sym_thm
   >> qexists `bind_rel (:'e) R`
   >> rw[MATCH_MP (iffLR rpreserves_def) rpreserves_symmetric_bind_rel]
   >> metis_tac[RSUBSET, bind_rel_lts]
 QED
-
-Theorem ctree_compat_bind_rel:
-  ∀f. BISIM_COMPAT ctree_lts f ==> ∀R. f (bind_rel (:'e) R) ⊆ᵣ bind_rel (:'e) (f R)
-Proof
-  rw[BISIM_COMPAT_def, RSUBSET, bind_rel_def]
-QED
-
-Theorem bind_rel_upto_compat_thm:
-  ∀f R p: ('a, 'b, 'c, 'd) ctree q.
-    BISIM_COMPAT ^ctree_lts f ∧ 
-    R p q ∧ R ⊆ᵣ bind_rel (:'e) R
-    ==> ctree_sbisim p q
-Proof
-  rw[] >> irule ctree_sbisim_bind_lemma
-  >> qexists `SC (bind_rel (:'e) (f R))`
-  >> rw[SC_SYMMETRIC] >- (
-    gvs[BISIM_COMPAT_def]
-    >> qpat_x_assum `R _ _` mp_tac
-    >> qid_specl_tac [`p`, `q`]
-    >> ho_match_mp_tac $ iffLR RSUBSET
-    >> gvs[SF ETA_ss]
-    >> irule RSUBSET_TRANS
-    >> first_x_assum $ irule_at (Pos hd)
-    >>
-  )
-
-QED
-
 
 Theorem ctree_sbisim_bind_rel_thm:
   ctree_sbisim p0 q0 <=> ∃R. R p0 q0 ∧ R ⊆ᵣ (bind_rel (:'e) (R ∪ᵣ ctree_sbisim))
@@ -2628,58 +2555,24 @@ Proof
   >> qexists `R` >> rw[]
 QED
 
-Theorem ctree_sbisim_bind_sym_thm:
-  ctree_sbisim p0 q0 <=> ∃R. symmetric R ∧ R p0 q0 ∧
-    ∀p q. R p q ==> ctree_sbisim p q ∨
-      ∃(m: ('a, 'b, 'c, 'e) ctree) m' f f'.
-        p = ctree_bind m f ∧ q = ctree_bind m' f' ∧
-        ctree_sbisim m m' ∧
-        (∀r. m ≠ Ret r) ∧
-        (∀x. x ∈ values m ==> R (f x) (f' x) ∨ ctree_sbisim (f x) (f' x))
-Proof
+(* (1* --- 2.3 - Advanced ctree_sbisim equational theory --- *1) *)
 
-  rw[EQ_IMP_THM]
-  >- (qexists `ctree_sbisim` >> rw[])
-  >> (ctree_sbisim_bind_thm
-  |> INST_TYPE [``:'e`` |-> ``:'a + 'b``]
-  |> iffRL |> irule)
-  >> qexists `R ∪ᵣ bind_rel (:'a + 'b) R` >> reverse (rw[RUNION])
-  >- (dxrule $ iffLR bind_rel_def >> metis_tac[])
-  >> `R q p` by gvs[symmetric_def]
-  >> first_assum dxrule >> first_assum dxrule
-  >> rw[] >> rw[ctree_sbisim_sym]
-  >> rename1 `ctree_bind n g = ctree_bind m f`
-  >> rename1 `ctree_bind n' g' = ctree_bind m' f'`
-  >> disj2_tac
-  >> rpt (dxrule not_ret_imp_ctree_bind_height_1) >> rw[]
-  >> gvs[ctree_bind_assoc]
-  >> irule_at (Pos hd) EQ_REFL
-  >> irule_at (Pos hd) EQ_SYM >> goal_assum $ dxrule_at (Pos hd)
-  >> rw[] >- (
-    
-  )
+(* Theorem ctree_sbisim_iter_lemma[local]: *)
+(*   ∀(p: ('a, 'b, 'c, 'd) ctree) q. (∃(s: 'e). *)
+(*     p = ctree_iter k s ∧ q = ctree_iter k' s ∧ *)
+(*     (∀s. ctree_sbisim (k s) (k' s)) *)
+(*   ) ==> ctree_sbisim p q *)
+(* Proof *)
 
+(*   (ctree_sbisim_bind_coind *)
+(*   |> INST_TYPE [``:'e`` |-> ``:'e + 'd``] *)
+(*   |> ho_match_mp_tac) >> rw[] *)
+(*   >> Cases_on `∀r. k s ≠ RRet r` >> gvs[] >- ( *)
+(*     disj2_tac >> rw[ctree_iter_thm] *)
+(*     >> rpt (irule_at (Pos hd) EQ_REFL) *)
+(*     >> rw[ctree_sbisim_bind_t] *)
+(*     >> CASE_TAC >> rw[ctree_iter_thm] >> gvs[] *)
+(*     >> metis_tac[] *)
+(*   ) *)
 
-QED
-
-(* --- 2.3 - Advanced ctree_sbisim equational theory --- *)
-
-Theorem ctree_sbisim_iter_lemma[local]:
-  ∀(p: ('a, 'b, 'c, 'd) ctree) q. (∃(s: 'e).
-    p = ctree_iter k s ∧ q = ctree_iter k' s ∧
-    (∀s. ctree_sbisim (k s) (k' s))
-  ) ==> ctree_sbisim p q
-Proof
-
-  (ctree_sbisim_bind_coind
-  |> INST_TYPE [``:'e`` |-> ``:'e + 'd``]
-  |> ho_match_mp_tac) >> rw[]
-  >> Cases_on `∀r. k s ≠ RRet r` >> gvs[] >- (
-    disj2_tac >> rw[ctree_iter_thm]
-    >> rpt (irule_at (Pos hd) EQ_REFL)
-    >> rw[ctree_sbisim_bind_t]
-    >> CASE_TAC >> rw[ctree_iter_thm] >> gvs[]
-    >> metis_tac[]
-  )
-
-QED
+(* QED *)
